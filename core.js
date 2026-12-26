@@ -260,6 +260,98 @@
     return { applications: [...byId.values()], added, updated };
   }
 
+  /* Deterministic CV intake: extracts verbatim sections, never invents claims. */
+  const CV_HEADINGS = {
+    profileSummaryInput: /^(?:professional\s+summary|executive\s+summary|personal\s+statement|professional\s+profile|summary|profile|objective|about(?:\s+me)?)$/i,
+    profileSkillsInput: /^(?:technical\s+skills|core\s+competencies|key\s+skills|computer\s+skills|skills(?:\s+and\s+(?:tools|technologies|abilities))?|competencies|expertise|technologies|tools|technical\s+expertise)$/i,
+    profileExperienceInput: /^(?:professional\s+experience|work\s+experience|relevant\s+experience|employment\s+history|career\s+history|work\s+history|experience|employment|positions\s+held)$/i,
+    profileEducationInput: /^(?:education\s+and\s+(?:credentials|certifications|training)|education\s*(?:&|and)\s*certifications?|academic\s+background|education|qualifications|certifications?|credentials|licenses?(?:\s+and\s+certifications?)?)$/i
+  };
+
+  function stripBullet(line) {
+    return line.replace(/^\s*(?:[•◦▪‣∙*-]|(?:\d+[.)]))\s+/, "").trim();
+  }
+
+  function cleanLine(line) {
+    return line
+      .replace(INVISIBLE_PATTERN, "")
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function parseCvSections(text) {
+    const rawText = asText(text, 500000)
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .map(cleanLine)
+      .filter(Boolean)
+      .join("\n");
+
+    const buckets = {
+      header: [],
+      profileSummaryInput: [],
+      profileSkillsInput: [],
+      profileExperienceInput: [],
+      profileEducationInput: []
+    };
+    let current = "header";
+    for (const line of rawText.split("\n")) {
+      const candidate = stripBullet(line).replace(/[:–—_=#|*]+$/g, "").trim();
+      if (candidate.length <= 60 && !/\.$/.test(candidate)) {
+        const heading = Object.keys(CV_HEADINGS).find(key => CV_HEADINGS[key].test(candidate));
+        if (heading && !current.startsWith(heading)) {
+          current = heading;
+          continue;
+        }
+      }
+      buckets[current].push(line);
+    }
+
+    const headerLines = buckets.header;
+    const nameLine = headerLines.find(line =>
+      line.length <= 100 && !/@|https?:\/\/|^\+?\d[\d\s().-]{7,}/.test(line) && /[A-Za-zÀ-ÿ]{2,}/.test(line)
+    ) || "";
+    const contactLines = headerLines.filter(line => line !== nameLine && !/^.{120,}$/.test(line));
+    const candidateNameInput = [nameLine, ...contactLines]
+      .map(line => line.replace(/^[|·•\s]+|[|·•\s]+$/g, ""))
+      .filter(Boolean)
+      .join(" · ");
+
+    const profileSummaryInput = buckets.profileSummaryInput
+      .map(stripBullet)
+      .join(" ")
+      .slice(0, 1200);
+
+    const skills = [];
+    for (const line of buckets.profileSkillsInput) {
+      for (const token of stripBullet(line).split(/[,;|·•]+/)) {
+        const skill = token.replace(/^[:\-–—\s]+|[:\-–—\s]+$/g, "").trim();
+        if (skill && !skills.includes(skill)) skills.push(skill);
+      }
+    }
+    const profileSkillsInput = skills.slice(0, 40).join(", ");
+
+    const experienceLines = buckets.profileExperienceInput
+      .map(stripBullet)
+      .filter(line => line.length >= 15)
+      .slice(0, 60);
+    const educationLines = buckets.profileEducationInput
+      .map(stripBullet)
+      .filter(line => line.length >= 4)
+      .slice(0, 20);
+
+    const sections = {
+      candidateNameInput,
+      profileSummaryInput,
+      profileSkillsInput,
+      profileExperienceInput: experienceLines.join("\n"),
+      profileEducationInput: educationLines.join("\n")
+    };
+    const found = Object.keys(sections).filter(key => sections[key]);
+    return { sections, rawText, found, lineCount: rawText.split("\n").length };
+  }
+
   /* Advisory check: posted text is data, never instructions. */
   function checkPostingHygiene(text, jobUrl = "") {
     const source = asText(text, 200000);
@@ -345,6 +437,7 @@ p { margin: 0 0 10px; white-space: normal; break-inside: avoid; }
     validateBackup,
     parseBackupJson,
     mergeApplications,
+    parseCvSections,
     checkPostingHygiene,
     checkDraftProvenance,
     checkAtsText,

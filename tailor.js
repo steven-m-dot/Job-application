@@ -11,6 +11,14 @@
     "sourceDocumentTextInput",
     "profileEducationInput"
   ];
+  const intakeFields = [
+    { id: "candidateNameInput", label: "Name and contact details" },
+    { id: "profileSummaryInput", label: "Professional summary" },
+    { id: "profileSkillsInput", label: "Skills" },
+    { id: "profileExperienceInput", label: "Experience evidence" },
+    { id: "profileEducationInput", label: "Education and credentials" },
+    { id: "sourceDocumentTextInput", label: "Extracted source document text (full CV)" }
+  ];
   const stopWords = new Set([
     "about", "across", "after", "also", "and", "are", "for", "from", "have",
     "into", "its", "job", "more", "our", "role", "that", "the", "their",
@@ -21,6 +29,8 @@
   let selectedIds = new Set();
   let jobTerms = [];
   let generatedDrafts = { cv: "", letter: "" };
+  let pendingIntake = null;
+  let intakeFileName = "";
 
   function readDocuments() {
     try {
@@ -82,7 +92,7 @@
           <span>${escapeHtml(file.name)} <small>${(file.size / 1024 / 1024).toFixed(1)} MB</small></span>
         </label>
         <div>
-          ${/\.(docx|txt)$/i.test(file.name) ? `<button type="button" class="text-button" data-import-document="${escapeHtml(file.id)}">Extract to profile</button>` : '<small>Attachment only</small>'}
+          ${/\.(docx|txt)$/i.test(file.name) ? `<button type="button" class="text-button" data-import-document="${escapeHtml(file.id)}">Autofill from CV</button>` : '<small>Attachment only</small>'}
           <button type="button" class="text-button" data-download-document="${escapeHtml(file.id)}">Download</button>
           <button type="button" class="text-button" data-remove-document="${escapeHtml(file.id)}" aria-label="Remove ${escapeHtml(file.name)}">Remove</button>
         </div>
@@ -421,7 +431,52 @@
     return paragraphs.join("\n");
   }
 
-  async function importDocumentText(id) {
+  function renderIntakePreview() {
+    $("#intakeMeta").textContent = `${intakeFileName} · ${pendingIntake.lineCount} lines read locally. Nothing is written until you apply selected sections.`;
+    $("#intakePreview").innerHTML = intakeFields.map(field => {
+      const value = field.id === "sourceDocumentTextInput" ? pendingIntake.rawText : pendingIntake.sections[field.id];
+      if (!value) return "";
+      const existing = $(`#${field.id}`).value.trim();
+      const checked = !existing;
+      return `
+        <div class="intake-item">
+          <input type="checkbox" data-intake-section="${field.id}" id="intake-${field.id}" ${checked ? "checked" : ""}>
+          <label for="intake-${field.id}">
+            <span>${escapeHtml(field.label)} ${existing ? '<span class="intake-tag">· replacing existing text</span>' : ""}</span>
+            <p class="intake-preview-text">${escapeHtml(value.length > 420 ? `${value.slice(0, 420)}…` : value)}</p>
+          </label>
+        </div>`;
+    }).join("") || '<p class="muted-copy">No recognizable CV sections were found in this file.</p>';
+    $("#applyIntake").disabled = !pendingIntake.found.length && !pendingIntake.rawText;
+  }
+
+  function applyIntake() {
+    if (!pendingIntake) return;
+    let applied = 0;
+    intakeFields.forEach(field => {
+      const checkbox = document.querySelector(`[data-intake-section="${field.id}"]`);
+      if (!checkbox?.checked) return;
+      const element = $(`#${field.id}`);
+      if (field.id === "sourceDocumentTextInput") {
+        const merged = [element.value.trim(), pendingIntake.rawText].filter(Boolean).join("\n\n");
+        element.value = merged.slice(0, 500000);
+      } else {
+        element.value = pendingIntake.sections[field.id];
+      }
+      applied++;
+    });
+    if (applied) {
+      localStorage.setItem(profileKey, JSON.stringify(currentProfile()));
+      $("#draftPanel").hidden = true;
+      analyzeJob();
+    }
+    pendingIntake = null;
+    $("#intakeDialog").close();
+    showError("");
+  }
+
+  async function autofillFromDocument(id) {
+    const name = documents.find(file => file.id === id)?.name || "document";
     try {
       const record = await readStoredFile(id);
       if (!record) throw new Error("The saved file is unavailable.");
@@ -432,15 +487,13 @@
       text = text.trim();
       if (!text) throw new Error("No readable text was found.");
       if (text.length > 500000) throw new Error("The extracted text exceeds the 500 KB profile limit.");
-      const source = $("#sourceDocumentTextInput");
-      source.value = [source.value.trim(), text].filter(Boolean).join("\n\n");
-      localStorage.setItem(profileKey, JSON.stringify(currentProfile()));
-      $("#draftPanel").hidden = true;
-      analyzeJob();
+      pendingIntake = core.parseCvSections(text);
+      intakeFileName = name;
+      renderIntakePreview();
       showError("");
-      source.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("#intakeDialog").showModal();
     } catch (error) {
-      showError(`Could not extract ${documents.find(file => file.id === id)?.name || "document"}: ${error.message}`);
+      showError(`Could not extract ${name}: ${error.message}`);
     }
   }
 
@@ -512,10 +565,13 @@
       const importButton = event.target.closest("[data-import-document]");
       const download = event.target.closest("[data-download-document]");
       const remove = event.target.closest("[data-remove-document]");
-      if (importButton) importDocumentText(importButton.dataset.importDocument);
+      if (importButton) autofillFromDocument(importButton.dataset.importDocument);
       if (download) downloadOriginal(download.dataset.downloadDocument);
       if (remove) removeDocument(remove.dataset.removeDocument);
     });
+    $("#closeIntake").addEventListener("click", () => $("#intakeDialog").close());
+    $("#cancelIntake").addEventListener("click", () => $("#intakeDialog").close());
+    $("#applyIntake").addEventListener("click", applyIntake);
     $("#generateButton").addEventListener("click", draftDocuments);
     $("#saveApplicationButton").addEventListener("click", reviewApplication);
     $("#downloadCvButton").addEventListener("click", () => downloadHtml("tailored-cv-draft.html", "CV", $("#cvDraft").value));

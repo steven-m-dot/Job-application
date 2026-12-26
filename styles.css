@@ -525,3 +525,23 @@ dialog::backdrop { background: rgba(23, 40, 61, .32); }
 }
 #importDialog .muted-copy { margin: 0; }
 #timelineDialog { width: min(520px, calc(100vw - 32px)); }
+.intake-list { display: grid; gap: 8px; max-height: 55vh; overflow-y: auto; margin: 0 0 14px; }
+.intake-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.intake-item label { display: grid; gap: 6px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.intake-item input[type="checkbox"] { justify-self: start; margin-top: 3px; width: 16px; height: 16px; }
+.intake-preview-text {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #fafbfc;
+  color: #526174;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 110px;
+  overflow-y: auto;
+}
+.intake-item .intake-tag { color: var(--muted); font-size: 11px; font-weight: 600; }
+#intakeMeta { margin-bottom: 12px; }

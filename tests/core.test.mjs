@@ -68,6 +68,38 @@ test("merge deduplicates by id and unions status events", () => {
   assert.equal(result.updated, 1);
 });
 
+test("CV intake extracts verbatim sections for review without inventing facts", () => {
+  const cv = [
+    "Jane Doe",
+    "jane@example.com | London",
+    "PROFESSIONAL SUMMARY",
+    "Product designer focused on accessible research.",
+    "SKILLS",
+    "User research, Figma, prototyping; interviewing",
+    "EXPERIENCE",
+    "• Led discovery for 14 enterprise clients.",
+    "- Built a design system used by 3 teams.",
+    "EDUCATION",
+    "BA Interaction Design, University of Example"
+  ].join("\n");
+  const parsed = core.parseCvSections(cv);
+  assert.equal(parsed.sections.candidateNameInput, "Jane Doe · jane@example.com | London");
+  assert.equal(parsed.sections.profileSummaryInput, "Product designer focused on accessible research.");
+  assert.equal(parsed.sections.profileSkillsInput, "User research, Figma, prototyping, interviewing");
+  assert.equal(parsed.sections.profileExperienceInput, "Led discovery for 14 enterprise clients.\nBuilt a design system used by 3 teams.");
+  assert.equal(parsed.sections.profileEducationInput, "BA Interaction Design, University of Example");
+  assert.equal(parsed.rawText, cv);
+  assert.equal(parsed.found.length, 5);
+});
+
+test("CV intake tolerates invisible characters and missing sections", () => {
+  const parsed = core.parseCvSections("Alex Smith\nalex@example.com\n\u200B\nEXPERIENCE\n• Wrote documentation for 8 releases.");
+  assert.ok(parsed.sections.candidateNameInput.includes("Alex Smith"));
+  assert.equal(parsed.sections.profileSummaryInput, "");
+  assert.equal(parsed.sections.profileExperienceInput, "Wrote documentation for 8 releases.");
+  assert.ok(!parsed.rawText.includes("\u200B"));
+});
+
 test("posting hygiene flags invisible characters, instruction lines, and embedded links", () => {
   const clean = core.checkPostingHygiene("We are hiring a Product Designer to lead research.", "https://example.com/job/1");
   assert.equal(clean.level, "ok");

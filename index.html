@@ -293,6 +293,23 @@
       </div>
     </dialog>
 
+    <dialog id="intakeDialog">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">CV intake · review before writing</p>
+          <h2>Autofill verified profile</h2>
+        </div>
+        <button type="button" class="dialog-close" id="closeIntake" aria-label="Close">×</button>
+      </div>
+      <p id="intakeMeta" class="muted-copy"></p>
+      <div id="intakePreview" class="intake-list"></div>
+      <p class="muted-copy">Only checked sections are written. Fields you already filled are unchecked by default; checking one replaces its current value.</p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" id="cancelIntake">Cancel</button>
+        <button type="button" class="primary-button" id="applyIntake">Apply selected sections</button>
+      </div>
+    </dialog>
+
     <dialog id="importDialog">
       <div class="dialog-header">
         <div>
