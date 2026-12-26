@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ApplyTrack</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <button class="brand" id="brandButton" aria-label="Show overview">
+          <span class="brand-mark">A</span>
+          <span>ApplyTrack</span>
+        </button>
+        <nav class="nav" aria-label="Main navigation">
+          <button class="nav-item active" data-view="dashboard">
+            <span class="nav-icon">▦</span> Dashboard
+          </button>
+          <button class="nav-item" data-view="applications">
+            <span class="nav-icon">▤</span> Applications
+          </button>
+          <button class="nav-item" data-view="tailor">
+            <span class="nav-icon">✦</span> Tailor documents
+          </button>
+        </nav>
+        <button class="new-application" id="newApplication">
+          <span>＋</span> New application
+        </button>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Job search workspace</p>
+            <h1 id="pageTitle">Dashboard</h1>
+          </div>
+          <button class="icon-button" id="exportButton" title="Export applications">⇩</button>
+        </header>
+
+        <section id="dashboardView" class="view active">
+          <div class="stats-grid" id="statsGrid"></div>
+          <div class="dashboard-grid">
+            <section class="panel chart-panel">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-kicker">This month</p>
+                  <h2>Application activity</h2>
+                </div>
+              </div>
+              <div class="chart" id="activityChart"></div>
+            </section>
+            <section class="panel upcoming-panel">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-kicker">Upcoming</p>
+                  <h2>Next deadlines</h2>
+                </div>
+              </div>
+              <div id="upcomingList" class="upcoming-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="applicationsView" class="view">
+          <div class="toolbar">
+            <label class="search-box">
+              <span>⌕</span>
+              <input id="searchInput" type="search" placeholder="Search company or role" />
+            </label>
+            <select id="statusFilter" aria-label="Filter by status">
+              <option value="All">All statuses</option>
+              <option value="Saved">Saved</option>
+              <option value="Applied">Applied</option>
+              <option value="Interview">Interview</option>
+              <option value="Offer">Offer</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="table-card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Deadline</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="applicationsTable"></tbody>
+            </table>
+            <div id="emptyState" class="empty-state" hidden>
+              <div class="empty-icon">＋</div>
+              <h3>No applications yet</h3>
+              <p>Add your first job application to start tracking it.</p>
+              <button class="primary-button" id="emptyAddButton">Add application</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="tailorView" class="view">
+          <div class="tailor-intro">
+            <div>
+              <p class="panel-kicker">Application kit</p>
+              <h2>Fit your documents to a job</h2>
+              <p>Paste a job advert and your verified experience. ApplyTrack highlights relevant evidence and drafts editable documents without inventing qualifications.</p>
+            </div>
+            <span class="privacy-note">Your profile stays in this browser</span>
+          </div>
+          <div class="tailor-grid">
+            <form id="tailorForm" class="panel tailor-form">
+              <h3>1. Job advert</h3>
+              <label>
+                Job advert link
+                <input id="jobUrlInput" type="url" placeholder="https://...">
+              </label>
+              <div class="form-grid">
+                <label>
+                  Organization
+                  <input id="jobCompanyInput" maxlength="80" placeholder="Organization name">
+                </label>
+                <label>
+                  Role title
+                  <input id="jobRoleInput" maxlength="100" placeholder="Role title">
+                </label>
+              </div>
+              <label>
+                Paste the job description
+                <textarea id="jobDescriptionInput" rows="8" placeholder="Copy the job advert text here. The link is saved with the application, but job sites do not allow this local app to read their pages automatically."></textarea>
+              </label>
+
+              <div class="section-divider"></div>
+              <h3>2. Your verified profile</h3>
+              <label>
+                Name and contact details
+                <input id="candidateNameInput" maxlength="160" placeholder="Name · email · phone · location">
+              </label>
+              <label>
+                Professional summary
+                <textarea id="profileSummaryInput" rows="3" placeholder="Paste your existing CV summary"></textarea>
+              </label>
+              <label>
+                Skills (comma-separated)
+                <textarea id="profileSkillsInput" rows="3" placeholder="e.g. monitoring and evaluation, research, data analysis"></textarea>
+              </label>
+              <label>
+                Experience evidence (one factual bullet per line)
+                <textarea id="profileExperienceInput" rows="6" placeholder="Paste achievements and responsibilities from your CV. Keep each item to one line."></textarea>
+              </label>
+              <label>
+                Extracted source document text
+                <textarea id="sourceDocumentTextInput" rows="7" placeholder="Choose “Extract to profile” beside a DOCX or TXT file. Review the extracted text; matching paragraphs will be prioritized in your CV draft."></textarea>
+              </label>
+              <label>
+                Education and credentials
+                <textarea id="profileEducationInput" rows="3" placeholder="Paste your verified qualifications and relevant certificates"></textarea>
+              </label>
+              <div class="section-divider"></div>
+              <h3>3. Supporting documents</h3>
+              <label class="upload-box">
+                Add CVs, certificates, or other evidence
+                <input id="documentInput" type="file" multiple accept=".pdf,.doc,.docx,.txt">
+                <small>Files stay on this device. DOCX and TXT can be extracted for tailoring; PDFs are stored as uploadable originals but are not parsed.</small>
+              </label>
+              <div id="documentList" class="document-list"></div>
+              <p id="tailorError" class="error-message" role="alert" hidden></p>
+            </form>
+
+            <div class="tailor-results">
+              <section class="panel match-panel">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">Job fit</p>
+                    <h3 id="matchHeading">Add a job advert to begin</h3>
+                  </div>
+                  <div id="matchScore" class="match-score" aria-live="polite">—</div>
+                </div>
+                <p id="matchSummary" class="muted-copy">The match is based on wording overlap only; it is not an eligibility decision.</p>
+                <div id="keywordList" class="keyword-list"></div>
+                <div id="evidenceList" class="evidence-list"></div>
+                <div id="recommendedDocuments" class="recommended-documents"></div>
+                <div class="match-actions">
+                  <button class="secondary-button" id="saveApplicationButton" type="button">Save to applications</button>
+                  <button class="primary-button" id="generateButton" type="button">Draft documents</button>
+                </div>
+              </section>
+              <section id="draftPanel" class="panel draft-panel" hidden>
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">Review before using</p>
+                    <h3>Editable application drafts</h3>
+                  </div>
+                </div>
+                <label>
+                  Tailored CV
+                  <textarea id="cvDraft" rows="14"></textarea>
+                </label>
+                <button class="secondary-button download-button" id="downloadCvButton" type="button">Download CV draft</button>
+                <label>
+                  Cover letter
+                  <textarea id="letterDraft" rows="12"></textarea>
+                </label>
+                <button class="secondary-button download-button" id="downloadLetterButton" type="button">Download cover letter</button>
+                <p class="muted-copy">Downloads are print-ready HTML files built from extracted or entered text; original DOCX/PDF formatting is not preserved. Open one in a browser and use Print → Save as PDF. Check every claim and layout before applying.</p>
+              </section>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="applicationDialog">
+      <form id="applicationForm">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">Application details</p>
+            <h2 id="dialogTitle">New application</h2>
+          </div>
+          <button type="button" class="dialog-close" id="closeDialog" aria-label="Close">×</button>
+        </div>
+        <input type="hidden" id="applicationId" />
+        <div class="form-grid">
+          <label>
+            Company
+            <input id="companyInput" required maxlength="80" placeholder="Acme Inc." />
+          </label>
+          <label>
+            Role
+            <input id="roleInput" required maxlength="100" placeholder="Product Designer" />
+          </label>
+          <label>
+            Status
+            <select id="statusInput" required>
+              <option>Saved</option>
+              <option>Applied</option>
+              <option>Interview</option>
+              <option>Offer</option>
+              <option>Rejected</option>
+            </select>
+          </label>
+          <label>
+            Deadline
+            <input id="deadlineInput" type="date" />
+          </label>
+          <label class="full-width">
+            Job link
+            <input id="linkInput" type="url" placeholder="https://" />
+          </label>
+          <label class="full-width">
+            Notes
+            <textarea id="notesInput" rows="4" maxlength="1000" placeholder="Interview notes, contacts, next steps..."></textarea>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="secondary-button" id="cancelButton">Cancel</button>
+          <button type="submit" class="primary-button">Save application</button>
+        </div>
+      </form>
+    </dialog>
+
+    <input id="importInput" type="file" accept=".json,application/json" hidden />
+    <script src="app.js"></script>
+    <script src="tailor.js"></script>
+  </body>
+</html>
