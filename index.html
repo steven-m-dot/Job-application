@@ -36,7 +36,11 @@
             <p class="eyebrow">Job search workspace</p>
             <h1 id="pageTitle">Dashboard</h1>
           </div>
-          <button class="icon-button" id="exportButton" title="Export applications">⇩</button>
+          <div class="topbar-actions">
+            <button class="icon-button" id="undoImportButton" title="Undo last import" hidden>↶</button>
+            <button class="icon-button" id="importButton" title="Import backup">⇧</button>
+            <button class="icon-button" id="exportButton" title="Export backup">⇩</button>
+          </div>
         </header>
 
         <section id="dashboardView" class="view active">
@@ -45,11 +49,12 @@
             <section class="panel chart-panel">
               <div class="panel-header">
                 <div>
-                  <p class="panel-kicker">This month</p>
+                  <p class="panel-kicker">Submitted applications · last 7 weeks</p>
                   <h2>Application activity</h2>
                 </div>
               </div>
               <div class="chart" id="activityChart"></div>
+              <p id="activityNote" class="panel-footnote"></p>
             </section>
             <section class="panel upcoming-panel">
               <div class="panel-header">
@@ -61,6 +66,15 @@
               <div id="upcomingList" class="upcoming-list"></div>
             </section>
           </div>
+          <section class="panel followup-panel">
+            <div class="panel-header">
+              <div>
+                <p class="panel-kicker">No reply for 14+ days</p>
+                <h2>Follow-ups due</h2>
+              </div>
+            </div>
+            <div id="followUpList" class="followup-list"></div>
+          </section>
         </section>
 
         <section id="applicationsView" class="view">
@@ -76,6 +90,7 @@
               <option value="Interview">Interview</option>
               <option value="Offer">Offer</option>
               <option value="Rejected">Rejected</option>
+              <option value="Skipped">Skipped (do not apply)</option>
             </select>
           </div>
           <div class="table-card">
@@ -177,12 +192,13 @@
                   </div>
                   <div id="matchScore" class="match-score" aria-live="polite">—</div>
                 </div>
-                <p id="matchSummary" class="muted-copy">The match is based on wording overlap only; it is not an eligibility decision.</p>
+                <p id="matchSummary" class="muted-copy">The match is based on wording overlap only; it is not an eligibility or posting-liveness check.</p>
+                <div id="postingHygiene" class="advisory" hidden></div>
                 <div id="keywordList" class="keyword-list"></div>
                 <div id="evidenceList" class="evidence-list"></div>
                 <div id="recommendedDocuments" class="recommended-documents"></div>
                 <div class="match-actions">
-                  <button class="secondary-button" id="saveApplicationButton" type="button">Save to applications</button>
+                  <button class="secondary-button" id="saveApplicationButton" type="button">Review &amp; save application</button>
                   <button class="primary-button" id="generateButton" type="button">Draft documents</button>
                 </div>
               </section>
@@ -193,6 +209,7 @@
                     <h3>Editable application drafts</h3>
                   </div>
                 </div>
+                <div id="provenanceAlert" class="advisory" hidden></div>
                 <label>
                   Tailored CV
                   <textarea id="cvDraft" rows="14"></textarea>
@@ -203,7 +220,8 @@
                   <textarea id="letterDraft" rows="12"></textarea>
                 </label>
                 <button class="secondary-button download-button" id="downloadLetterButton" type="button">Download cover letter</button>
-                <p class="muted-copy">Downloads are print-ready HTML files built from extracted or entered text; original DOCX/PDF formatting is not preserved. Open one in a browser and use Print → Save as PDF. Check every claim and layout before applying.</p>
+                <div id="atsChecklist" class="checklist"></div>
+                <p class="muted-copy">Downloads are ATS-oriented, single-column HTML built only from verified text; original DOCX/PDF formatting is not preserved. Open one in a browser and use Print → Save as PDF. Check every claim and layout before applying.</p>
               </section>
             </div>
           </div>
@@ -238,6 +256,7 @@
               <option>Interview</option>
               <option>Offer</option>
               <option>Rejected</option>
+              <option>Skipped</option>
             </select>
           </label>
           <label>
@@ -260,7 +279,45 @@
       </form>
     </dialog>
 
+    <dialog id="timelineDialog">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">Status history</p>
+          <h2 id="timelineTitle">Application timeline</h2>
+        </div>
+        <button type="button" class="dialog-close" id="closeTimeline" aria-label="Close">×</button>
+      </div>
+      <div id="timelineList" class="timeline-list"></div>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" id="dismissTimeline">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="importDialog">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">Backup preview</p>
+          <h2>Import this backup?</h2>
+        </div>
+        <button type="button" class="dialog-close" id="closeImport" aria-label="Close">×</button>
+      </div>
+      <div id="importPreview" class="import-preview"></div>
+      <label class="import-mode">
+        Import mode
+        <select id="importMode">
+          <option value="merge">Merge with existing data (recommended)</option>
+          <option value="replace">Replace existing data</option>
+        </select>
+      </label>
+      <p class="muted-copy">A snapshot of your current data is saved before importing, so you can undo with ↶ in the top bar.</p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" id="cancelImport">Cancel</button>
+        <button type="button" class="primary-button" id="confirmImport">Import</button>
+      </div>
+    </dialog>
+
     <input id="importInput" type="file" accept=".json,application/json" hidden />
+    <script src="core.js"></script>
     <script src="app.js"></script>
     <script src="tailor.js"></script>
   </body>

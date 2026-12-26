@@ -465,3 +465,63 @@ dialog::backdrop { background: rgba(23, 40, 61, .32); }
   .document-row > div { display: grid; }
   .match-actions > button { flex: 1; }
 }
+
+/* Status timeline, backup preview, and draft quality surfaces */
+.topbar-actions { display: flex; gap: 8px; }
+.topbar-actions .icon-button[hidden] { display: none; }
+.panel-footnote { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+.followup-panel { margin-top: 14px; min-height: 0; }
+.followup-items { display: grid; gap: 0; margin-top: 10px; }
+.followup-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.followup-item:first-child { border-top: 0; }
+.status-skipped { background: #edf1f4; color: #607284; }
+.advisory {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.advisory[hidden] { display: none; }
+.advisory-warn { background: var(--yellow); color: #6d572e; }
+.advisory-ok { background: var(--green); color: #3f6f56; }
+.advisory ul { margin: 6px 0 0; padding-left: 18px; }
+.checklist { margin-top: 4px; }
+.checklist h4, .import-preview h4 { margin: 0 0 8px; font-size: 13px; }
+.checklist-items { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.check-ok { color: #3f6f56; }
+.check-warn { color: #9c3e38; font-weight: 700; }
+.timeline-list { display: grid; gap: 10px; max-height: 60vh; overflow-y: auto; margin-bottom: 8px; }
+.timeline-entry { padding: 12px 0; border-top: 1px solid var(--line); }
+.timeline-entry:first-child { border-top: 0; }
+.timeline-meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.timeline-change { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.timeline-arrow { color: var(--muted); }
+.timeline-note { margin-top: 6px; color: #526174; font-size: 13px; }
+.preview-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 18px; }
+.preview-grid > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fafbfc;
+  text-align: center;
+}
+.preview-grid strong { display: block; font-size: 22px; }
+.preview-grid span { color: var(--muted); font-size: 11px; }
+.import-mode { display: grid; gap: 7px; font-size: 13px; font-weight: 800; margin-bottom: 12px; }
+.import-mode select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 11px;
+  color: var(--ink);
+  background: white;
+}
+#importDialog .muted-copy { margin: 0; }
+#timelineDialog { width: min(520px, calc(100vw - 32px)); }

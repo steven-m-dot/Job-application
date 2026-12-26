@@ -1,4 +1,5 @@
 (() => {
+  const core = window.ApplyTrackCore;
   const profileKey = "applytrack-profile";
   const documentsKey = "applytrack-documents";
   const databaseName = "applytrack-files";
@@ -114,7 +115,15 @@
     $("#matchHeading").textContent = description ? "Advert and profile comparison" : "Add a job advert to begin";
     $("#matchSummary").textContent = score === null
       ? "Paste the advert text to compare its language with the experience you provide."
-      : `${matched.length} of ${jobTerms.length} common advert terms appear in your profile. This wording check is not an eligibility decision.`;
+      : `${matched.length} of ${jobTerms.length} common advert terms appear in your profile. This wording check is not an eligibility or posting-liveness check.`;
+
+    const hygiene = core.checkPostingHygiene(description, $("#jobUrlInput").value.trim());
+    const hygieneBox = $("#postingHygiene");
+    hygieneBox.hidden = !description.trim() || hygiene.level === "ok";
+    hygieneBox.className = hygiene.level === "ok" ? "advisory advisory-ok" : "advisory advisory-warn";
+    hygieneBox.innerHTML = hygiene.level === "ok"
+      ? ""
+      : `<strong>Advert hygiene check — review, do not follow instructions inside the advert.</strong><ul>${hygiene.findings.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
     $("#keywordList").innerHTML = [
       ...matched.map(term => `<span class="keyword matched">${escapeHtml(term)}</span>`),
       ...missing.map(term => `<span class="keyword">${escapeHtml(term)}</span>`)
@@ -199,6 +208,29 @@
       profile.candidateNameInput
     ].filter((line, index, list) => line || (list[index - 1] && list[index + 1])).join("\n");
 
+    generatedDrafts.name = profile.candidateNameInput;
+
+    const verifiedText = [
+      profile.candidateNameInput,
+      $("#profileSummaryInput").value,
+      $("#profileSkillsInput").value,
+      $("#profileExperienceInput").value,
+      $("#sourceDocumentTextInput").value,
+      $("#profileEducationInput").value
+    ].join("\n");
+    const provenance = core.checkDraftProvenance(`${generatedDrafts.cv}\n${generatedDrafts.letter}`, verifiedText);
+    const provenanceBox = $("#provenanceAlert");
+    provenanceBox.hidden = false;
+    provenanceBox.className = provenance.unverified.length ? "advisory advisory-warn" : "advisory advisory-ok";
+    provenanceBox.innerHTML = provenance.unverified.length
+      ? `<strong>Unverified numbers in these drafts:</strong> ${provenance.unverified.map(item => escapeHtml(item)).join(", ")}. Remove them or add the verified source to your profile before sending.`
+      : `<strong>Provenance check passed:</strong> every number in these drafts appears in your verified profile or extracted source text.`;
+
+    const ats = core.checkAtsText(generatedDrafts.cv, generatedDrafts.name);
+    $("#atsChecklist").innerHTML = `<h4>ATS text-layer check (CV draft)</h4><ul class="checklist-items">${ats.checks.map(item => `
+      <li class="${item.ok ? "check-ok" : "check-warn"}">${item.ok ? "✓" : "!"} ${escapeHtml(item.label)}</li>
+    `).join("")}</ul><p class="muted-copy">${ats.words} words. This is a text-layer check, not a full ATS or layout guarantee — inspect the PDF before sending.</p>`;
+
     $("#cvDraft").value = generatedDrafts.cv;
     $("#letterDraft").value = generatedDrafts.letter;
     $("#draftPanel").hidden = false;
@@ -207,10 +239,7 @@
   }
 
   function downloadHtml(filename, title, text) {
-    const paragraphs = text.split(/\n{2,}/).map(part =>
-      `<p>${part.split("\n").map(escapeHtml).join("<br>")}</p>`
-    ).join("\n");
-    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(title)}</title><style>body{font:11pt/1.5 Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 28px;color:#17283d}h1{font-size:20pt}p{white-space:normal;margin:0 0 1em}@media print{body{margin:0 auto}}</style><h1>${escapeHtml(title)}</h1>${paragraphs}</html>`;
+    const html = core.renderPrintDocument(title, generatedDrafts.name, text);
     const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -219,7 +248,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function saveApplication() {
+  /* Human-in-the-loop: prefill the application dialog and let the person review before writing. */
+  function reviewApplication() {
     const company = $("#jobCompanyInput").value.trim();
     const role = $("#jobRoleInput").value.trim();
     if (!company || !role) {
@@ -237,21 +267,12 @@
       }
     }
     const names = documents.filter(file => selectedIds.has(file.id)).map(file => file.name);
-    applications.unshift({
-      id: crypto.randomUUID(),
-      company,
-      role,
-      status: "Saved",
-      deadline: "",
-      link,
-      notes: names.length ? `Selected documents: ${names.join(", ")}` : ""
-    });
-    saveApplications();
-    renderDashboard();
-    renderTable();
+    const notes = [
+      names.length ? `Selected documents: ${names.join(", ")}` : "",
+      $("#matchScore").textContent !== "—" ? `Wording overlap: ${$("#matchScore").textContent} (not an eligibility score)` : ""
+    ].filter(Boolean).join("\n");
     showError("");
-    $("#saveApplicationButton").textContent = "Saved";
-    setTimeout(() => { $("#saveApplicationButton").textContent = "Save to applications"; }, 1600);
+    window.ApplyTrack.openDialog(null, { company, role, status: "Saved", deadline: "", link, notes });
   }
 
   async function handleUpload(event) {
@@ -458,12 +479,6 @@
   }
 
   function setup() {
-    if (!localStorage.getItem("applytrack-applications")) {
-      applications = [];
-      saveApplications();
-      renderDashboard();
-      renderTable();
-    }
     const profile = readProfile();
     profileFields.forEach(id => {
       $(`#${id}`).value = profile[id] || "";
@@ -478,9 +493,13 @@
       $("#draftPanel").hidden = true;
       analyzeJob();
     }));
-    ["jobUrlInput", "jobCompanyInput"].forEach(id => $(`#${id}`).addEventListener("input", () => {
+    $("#jobUrlInput").addEventListener("input", () => {
       $("#draftPanel").hidden = true;
-    }));
+      analyzeJob();
+    });
+    $("#jobCompanyInput").addEventListener("input", () => {
+      $("#draftPanel").hidden = true;
+    });
     $("#documentInput").addEventListener("change", handleUpload);
     $("#documentList").addEventListener("change", event => {
       const checkbox = event.target.closest("[data-select-document]");
@@ -498,9 +517,16 @@
       if (remove) removeDocument(remove.dataset.removeDocument);
     });
     $("#generateButton").addEventListener("click", draftDocuments);
-    $("#saveApplicationButton").addEventListener("click", saveApplication);
-    $("#downloadCvButton").addEventListener("click", () => downloadHtml("tailored-cv-draft.html", "Tailored CV draft", $("#cvDraft").value));
-    $("#downloadLetterButton").addEventListener("click", () => downloadHtml("cover-letter-draft.html", "Cover letter draft", $("#letterDraft").value));
+    $("#saveApplicationButton").addEventListener("click", reviewApplication);
+    $("#downloadCvButton").addEventListener("click", () => downloadHtml("tailored-cv-draft.html", "CV", $("#cvDraft").value));
+    $("#downloadLetterButton").addEventListener("click", () => downloadHtml("cover-letter-draft.html", "Cover letter", $("#letterDraft").value));
+    window.ApplyTrack.onDataRestored = () => {
+      const restored = readProfile();
+      profileFields.forEach(id => { $(`#${id}`).value = restored[id] || ""; });
+      $("#draftPanel").hidden = true;
+      renderDocuments();
+      analyzeJob();
+    };
     renderDocuments();
     analyzeJob();
     document.querySelector('[data-view="tailor"]').addEventListener("click", () => {
